@@ -1,0 +1,31 @@
+PASS  heap root is the highest key
+PASS  updateKey moves package to root
+PASS  removeAt removes from the middle
+PASS  extractMax order
+PASS  equal keys: earlier deadline first
+PASS  hash insert
+PASS  hash rejects duplicate id
+PASS  hash search
+PASS  hash remove
+PASS  BFS: map is connected
+PASS  Dijkstra: 0 to 3 is 10 before the block
+PASS  Dijkstra: detour 0-1-2-6-3 is 19 after block
+PASS  buildPath returns 1 2 6 3
+PASS  pathUsesEdge sees the detour, not the blocked road
+PASS  route total weight
+PASS  route remove middle
+PASS  route remove first
+PASS  scenario_cc loads
+PASS  proposed: urgent P9 delivered at 24 (deadline 25)
+PASS  proposed: all 6 packages on time
+PASS  proposed: hard constraints never broken
+PASS  baseline: P9 is late without the swap
+PASS  baseline: hard constraints never broken
+PASS  dataset runs clean: data/small
+      data/small: delivered 10, delayed 0, travel 86
+PASS  dataset runs clean: data/medium
+      data/medium: delivered 52, delayed 0, travel 721
+PASS  dataset runs clean: data/large
+      data/large: delivered 256, delayed 0, travel 5381
+
+26 passed, 0 failed

@@ -1,0 +1,9 @@
+dataset,strategy,travel,on_time_percent,utilisation_percent,delayed,delivered,avg_replan_us
+data/scenario_cc,Proposed,102,100,58.8889,0,6,9
+data/scenario_cc,Baseline,106,83.3333,64.4444,1,6,4
+data/small,Proposed,86,100,63.8889,0,10,0
+data/small,Baseline,102,100,75,0,11,0
+data/medium,Proposed,721,100,87.5556,0,52,15.5
+data/medium,Baseline,838,100,93.3036,0,52,10
+data/large,Proposed,5381,100,90.1427,0,256,52.6154
+data/large,Baseline,6057,94.5312,94.9632,14,256,50.6538

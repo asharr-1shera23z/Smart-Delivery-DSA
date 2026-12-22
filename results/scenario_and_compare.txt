@@ -1,0 +1,97 @@
+
+===== SMART DELIVERY SIMULATOR =====  dataset: data/scenario_cc
+1 Choose dataset        2 Show map and vehicles
+3 Run PROPOSED          4 Run BASELINE (FIFO)
+5 Compare strategies    6 Mandatory scenario (both, with log)
+7 Add manual event      8 Search package in last run
+9 Compare small/medium/large   0 Exit
+Choice: 
+== data/scenario_cc ==
+[t=0] V3 is DOWN; its packages are pending again
+[t=0] NEW P1 -> node 2, 35kg, priority 1, deadline 40
+[t=0] NEW P2 -> node 3, 30kg, priority 1, deadline 60
+[t=0] NEW P3 -> node 4, 20kg, priority 1, deadline 80
+[t=0] NEW P4 -> node 8, 25kg, priority 1, deadline 200
+[t=0] NEW P5 -> node 9, 20kg, priority 1, deadline 180
+[t=0] P1 -> V1 | route P1@7
+[t=0] P2 -> V1 | route P1@7 P2@12
+[t=0] P3 -> V1 | route P1@7 P2@12 P3@18
+[t=0] P5 -> V2 | route P5@13
+[t=0] P4 -> V2 | route P4@9 P5@15
+[t=0] V1 departs (80% full, 85/100kg) | route P1@7 P2@12 P3@18
+[t=5] BLOCK road 2-3 | affected: V1
+[t=5] V1 revised route P1@7 P2@21 P3@27
+[t=5] NEW P9 -> node 3, 20kg, priority 3, deadline 25
+[t=5] Swap: P4 waits so P9 can travel
+[t=5] P9 -> V2 | route P9@24 P5@36
+[t=5] V2 departs (urgent package on board, 40/60kg) | route P9@24 P5@36
+[t=7] P1 delivered by V1 on time
+[t=21] P2 delivered by V1 on time
+[t=24] P9 delivered by V2 on time
+[t=27] P3 delivered by V1 on time
+[t=36] P5 delivered by V2 on time
+[t=48] V1 back at depot
+[t=49] P4 -> V1 | route P4@58
+[t=49] V1 departs (no more packages expected, 25/100kg) | route P4@58
+[t=51] V2 back at depot
+[t=58] P4 delivered by V1 on time
+[t=69] V1 back at depot
+[t=0] V3 is DOWN; its packages are pending again
+[t=0] NEW P1 -> node 2, 35kg, priority 1, deadline 40
+[t=0] NEW P2 -> node 3, 30kg, priority 1, deadline 60
+[t=0] NEW P3 -> node 4, 20kg, priority 1, deadline 80
+[t=0] NEW P4 -> node 8, 25kg, priority 1, deadline 200
+[t=0] NEW P5 -> node 9, 20kg, priority 1, deadline 180
+[t=0] P1 -> V1 | route P1@7
+[t=0] P2 -> V1 | route P1@7 P2@12
+[t=0] P3 -> V1 | route P1@7 P2@12 P3@18
+[t=0] P4 -> V2 | route P4@9
+[t=0] P5 -> V2 | route P4@9 P5@15
+[t=5] BLOCK road 2-3 | affected: V1
+[t=5] NEW P9 -> node 3, 20kg, priority 3, deadline 25
+[t=5] V1 departs (nothing pending fits, 85/100kg) | route P1@12 P2@26 P3@32
+[t=5] V2 departs (nothing pending fits, 45/60kg) | route P4@14 P5@20
+[t=12] P1 delivered by V1 on time
+[t=14] P4 delivered by V2 on time
+[t=20] P5 delivered by V2 on time
+[t=26] P2 delivered by V1 on time
+[t=32] P3 delivered by V1 on time
+[t=35] V2 back at depot
+[t=36] P9 -> V2 | route P9@55
+[t=36] V2 departs (no more packages expected, 20/60kg) | route P9@55
+[t=53] V1 back at depot
+[t=55] P9 delivered by V2 LATE (deadline 25)
+[t=76] V2 back at depot
+Strategy           Travel   OnTime%    Util%  Delayed     Done  AvgReplan
+Proposed              102     100.0     58.9        0        6     10.0 us
+Baseline              106      83.3     64.4        1        6      4.0 us
+
+===== SMART DELIVERY SIMULATOR =====  dataset: data/scenario_cc
+1 Choose dataset        2 Show map and vehicles
+3 Run PROPOSED          4 Run BASELINE (FIFO)
+5 Compare strategies    6 Mandatory scenario (both, with log)
+7 Add manual event      8 Search package in last run
+9 Compare small/medium/large   0 Exit
+Choice: 
+== data/small ==
+Strategy           Travel   OnTime%    Util%  Delayed     Done  AvgReplan
+Proposed               86     100.0     63.9        0       10      0.0 us
+Baseline              102     100.0     75.0        0       11      0.0 us
+
+== data/medium ==
+Strategy           Travel   OnTime%    Util%  Delayed     Done  AvgReplan
+Proposed              721     100.0     87.6        0       52     15.5 us
+Baseline              838     100.0     93.3        0       52     10.0 us
+
+== data/large ==
+Strategy           Travel   OnTime%    Util%  Delayed     Done  AvgReplan
+Proposed             5381     100.0     90.1        0      256     49.7 us
+Baseline             6057      94.5     95.0       14      256     44.3 us
+
+===== SMART DELIVERY SIMULATOR =====  dataset: data/scenario_cc
+1 Choose dataset        2 Show map and vehicles
+3 Run PROPOSED          4 Run BASELINE (FIFO)
+5 Compare strategies    6 Mandatory scenario (both, with log)
+7 Add manual event      8 Search package in last run
+9 Compare small/medium/large   0 Exit
+Choice: 
