@@ -4,7 +4,8 @@
 #pragma once
 #include "Types.h"
 struct Stop {
-    Package* pkg; int plannedArrival = -1; Stop* next = NULL;
+    Package* pkg; int plannedArrival = -1; 
+    Stop* next = NULL;
     Stop(Package* p) : pkg(p) {}
 };
 class RouteList {
@@ -54,9 +55,11 @@ public:
 };
 // Simple array queue of node numbers (front = next node to reach).
 class PathQueue {
-    int a[MAX_NODES]; int frontIdx = 0, count = 0;
+    int a[MAX_NODES]; 
+    int frontIdx = 0, count = 0;
 public:
-    bool isEmpty() const { return count == 0; }
+    bool isEmpty() const { 
+        return count == 0; }
     int size() const { return count; }
     void clear() { frontIdx = 0; count = 0; }
     void enqueue(int x) {
