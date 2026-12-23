@@ -1,52 +1,128 @@
 // PackagePQ.h - Rubina (Module B): max-heap of pending packages.
-// Highest key at the root (index 1). Each package remembers its
-// heapIndex, so PRIORITY / CANCEL fix it in O(log P), no searching.
+// 1-based indexing: root is at index 1 (index 0 is unused).
+// Each package stores its heapIndex for O(log P) updates and removal.
 #pragma once
 #include "Types.h"
+
 class PackagePQ {
-    Package* a[MAX_PACKAGES + 1]; int count = 0;   // a[0] is unused
-    bool higher(Package* x, Package* y) const {    // x served before y?
-        if (x->key != y->key) return x->key > y->key;
-        if (x->deadline != y->deadline) return x->deadline < y->deadline;
+private:
+    Package* a[MAX_PACKAGES + 1];
+    int count = 0;
+
+    int parent(int i) const { return i / 2; }
+    int leftChild(int i) const { return 2 * i; }
+    int rightChild(int i) const { return 2 * i + 1; }
+
+    // Returns true if package x has higher priority than package y
+    bool higher(Package* x, Package* y) const {
+        if (x->key != y->key) {
+            return x->key > y->key;
+        }
+        if (x->deadline != y->deadline) {
+            return x->deadline < y->deadline;
+        }
         return idNumber(x->id) < idNumber(y->id);
     }
+
     void swapItems(int i, int j) {
-        Package* t = a[i]; a[i] = a[j]; a[j] = t;
-        a[i]->heapIndex = i; a[j]->heapIndex = j;
+        Package* temp = a[i];
+        a[i] = a[j];
+        a[j] = temp;
+        a[i]->heapIndex = i;
+        a[j]->heapIndex = j;
     }
+
     void heapifyUp(int i) {
-        while (i > 1 && higher(a[i], a[i / 2])) { swapItems(i, i / 2); i = i / 2; }
+        while (i > 1 && higher(a[i], a[parent(i)])) {
+            swapItems(i, parent(i));
+            i = parent(i);
+        }
     }
+
     void heapifyDown(int i) {
         while (true) {
-            int left = 2 * i, right = left + 1, best = i;
-            if (left <= count && higher(a[left], a[best])) best = left;
-            if (right <= count && higher(a[right], a[best])) best = right;
-            if (best == i) break;
-            swapItems(i, best); i = best;
+            int l = leftChild(i);
+            int r = rightChild(i);
+            int maxIndex = i;
+
+            if (l <= count && higher(a[l], a[maxIndex])) {
+                maxIndex = l;
+            }
+            if (r <= count && higher(a[r], a[maxIndex])) {
+                maxIndex = r;
+            }
+            if (maxIndex == i) {
+                break;
+            }
+            swapItems(i, maxIndex);
+            i = maxIndex;
         }
     }
+
 public:
-    bool isEmpty() const { return count == 0; }
-    int size() const { return count; }
-    Package* peek() const { return count ? a[1] : NULL; }
-    Package* at(int i) const { return i >= 1 && i <= count ? a[i] : NULL; }
+    bool isEmpty() const {
+        return count == 0;
+    }
+
+    int size() const {
+        return count;
+    }
+
+    Package* peek() const {
+        if (count == 0) {
+            return NULL;
+        }
+        return a[1];
+    }
+
+    Package* at(int i) const {
+        if (i < 1 || i > count) {
+            return NULL;
+        }
+        return a[i];
+    }
+
     void insert(Package* p) {
-        if (count >= MAX_PACKAGES) return;
-        a[++count] = p; p->heapIndex = count;
+        if (count >= MAX_PACKAGES) {
+            return;
+        }
+        count++;
+        a[count] = p;
+        p->heapIndex = count;
         heapifyUp(count);
     }
+
     void removeAt(int i) {
-        if (i < 1 || i > count) return;
+        if (i < 1 || i > count) {
+            return;
+        }
         swapItems(i, count);
-        a[count]->heapIndex = -1; count--;
-        if (i <= count) { heapifyUp(i); heapifyDown(i); }
-    }
-    Package* extractMax() { Package* top = peek(); if (top) removeAt(1); return top; }
-    void updateKey(Package* p) {                   // after p->key changed
-        if (p->heapIndex >= 1 && p->heapIndex <= count) {
-            heapifyUp(p->heapIndex); heapifyDown(p->heapIndex);
+        a[count]->heapIndex = -1;
+        count--;
+        if (i <= count) {
+            heapifyUp(i);
+            heapifyDown(i);
         }
     }
-    void buildHeap() { for (int i = count / 2; i >= 1; i--) heapifyDown(i); }
+
+    Package* extractMax() {
+        Package* top = peek();
+        if (top != NULL) {
+            removeAt(1);
+        }
+        return top;
+    }
+
+    void updateKey(Package* p) {
+        if (p->heapIndex >= 1 && p->heapIndex <= count) {
+            heapifyUp(p->heapIndex);
+            heapifyDown(p->heapIndex);
+        }
+    }
+
+    void buildHeap() {
+        for (int i = count / 2; i >= 1; i--) {
+            heapifyDown(i);
+        }
+    }
 };
