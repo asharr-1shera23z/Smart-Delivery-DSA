@@ -16,16 +16,27 @@ bool askYes(const string& prompt) {
 // Rubina: choose and preview a dataset.
 void chooseDataset() {
     cout << "1 small (10)  2 medium (50)  3 large (250)  4 scenario_cc  5 custom folder\n";
-    string c = ask("Choice: "); if (c == "1") dataset = "data/small";
-    else if (c == "2") dataset = "data/medium";
-    else if (c == "3") dataset = "data/large";
-    else if (c == "4") dataset = "data/scenario_cc";
-    else if (c == "5") dataset = ask("Folder path: ");
-    else { cout << "Unknown choice.\n"; return; }
-    manualCount = 0; delete lastRun; lastRun = NULL;
-    Simulator preview; if (preview.load(dataset)) preview.describe();
-    else cout << "Could not load " << dataset << " (run from the project folder).\n";
+    string c = ask("Choice: ");
+    if (c == "1") { dataset = "data/small";
+    } else if (c == "2") { dataset = "data/medium";
+    } else if (c == "3") { dataset = "data/large";
+    } else if (c == "4") { dataset = "data/scenario_cc";
+    } else if (c == "5") { dataset = ask("Folder path: ");
+    } else { cout << "Unknown choice.\n";
+        return;
+    }
+    manualCount = 0;
+    delete lastRun;
+    lastRun = NULL;
+
+    Simulator preview;
+    if (preview.load(dataset)) {
+        preview.describe();
+    } else {
+        cout << "Could not load " << dataset << " (run from the project folder).\n";
+    }
 }
+
 // Ashar: fresh simulator every run, so both strategies see identical inputs.
 Simulator* runOnce(const string& folder, bool smart, bool showLog) {
     Simulator* sim = new Simulator();
@@ -57,30 +68,50 @@ void compare(const string& folder, bool showLog) {
             << "," << sims[i]->metrics.avgMicros() << "\n";
     delete a; delete b;
 }
-// Rubina: add a live event for the next runs (unseen-input demo).
+// Rubina: add a live event for the next runs (unseen-input demo)
 void addManualEvent() {
-    if (manualCount >= 50) { cout << "Manual event list is full.\n"; return; }
-    string line = ask("Event, e.g. '5 BLOCK 2 3' or '10 NEW P99 3 10 3 40': ");
-    stringstream ss(line); Event e; string rest;
-    if (!(ss >> e.time) || !getline(ss, rest) || !Loader::parseEventBody(rest, e)) {
-        cout << "Could not parse that event.\n"; return;
+    if (manualCount >= 50) {
+        cout << "Manual event list is full.\n";
+        return;
     }
-    manual[manualCount++] = e;
+    string line = ask("Event, e.g. '5 BLOCK 2 3' or '10 NEW P99 3 10 3 40': ");
+    stringstream ss(line);
+    Event e;
+    string rest;
+    if (!(ss >> e.time) || !getline(ss, rest) || !Loader::parseEventBody(rest, e)) {
+        cout << "Could not parse that event.\n";
+        return;
+    }
+    manual[manualCount] = e;
+    manualCount++;
     cout << "Added. It will apply to the next runs of " << dataset << ".\n";
 }
+
 // Rubina: search a package by id in the last run.
 void searchPackage() {
-    if (!lastRun) { cout << "Run option 3 or 4 first.\n"; return; }
-    string id = ask("Package id: "); Package* p = lastRun->findPackage(id);
-    if (!p) { cout << id << " not found in the last run.\n"; return; }
+    if (lastRun == NULL) {
+        cout << "Run option 3 or 4 first.\n";
+        return;
+    }
+    string id = ask("Package id: ");
+    Package* p = lastRun->findPackage(id);
+    if (p == NULL) {
+        cout << id << " not found in the last run.\n";
+        return;
+    }
+
     cout << p->id << " -> node " << p->dest << ", " << p->weight << "kg, priority "
          << p->priority << ", arrival " << p->arrival << ", deadline " << p->deadline
          << ", status " << statusName(p->status);
-    if (p->deliveredAt >= 0) cout << ", delivered at " << p->deliveredAt
-                                  << " by " << p->vehicleId;
-    if (!p->reason.empty()) cout << " | " << p->reason;
+    if (p->deliveredAt >= 0) {
+        cout << ", delivered at " << p->deliveredAt << " by " << p->vehicleId;
+    }
+    if (!p->reason.empty()) {
+        cout << " | " << p->reason;
+    }
     cout << "\n";
 }
+
 int main() {
     while (true) {
         cout << "\n===== SMART DELIVERY SIMULATOR =====  dataset: " << dataset << "\n"
