@@ -94,28 +94,47 @@ public:
     }
     // Rubina: check a new package, then register it everywhere.
     void newPackage(const Event& e) {
-        string why;
-        if (e.a.empty()) why = "empty id";
-        else if (findPackage(e.a)) why = "duplicate id";
-        else if (!graph.validNode(e.x)) why = "unknown destination node";
-        else if (e.y <= 0) why = "weight must be positive";
-        else if (e.y > maxCapacity) why = "heavier than every vehicle";
-        else if (e.z < NORMAL || e.z > URGENT) why = "priority must be 1, 2 or 3";
-        else if (e.w < 0) why = "negative deadline";
+        string why = "";
+        if (e.a.empty()) {
+            why = "empty id";
+        } else if (findPackage(e.a) != NULL) {
+            why = "duplicate id";
+        } else if (!graph.validNode(e.x)) {
+            why = "unknown destination node";
+        } else if (e.y <= 0) {
+            why = "weight must be positive";
+        } else if (e.y > maxCapacity) {
+            why = "heavier than every vehicle";
+        } else if (e.z < NORMAL || e.z > URGENT) {
+            why = "priority must be 1, 2 or 3";
+        } else if (e.w < 0) {
+            why = "negative deadline";
+        }
+
         if (!why.empty() || pkgCount >= MAX_PACKAGES) {
             disp.logLine("REJECTED package " + e.a + " (" + why + ")");
             return;
         }
+
         Package* p = new Package();
-        p->id = e.a; p->dest = e.x; p->weight = e.y; p->priority = e.z;
-        p->deadline = e.w; p->arrival = now; p->status = PENDING;
-        all[pkgCount++] = p;
+        p->id = e.a;
+        p->dest = e.x;
+        p->weight = e.y;
+        p->priority = e.z;
+        p->deadline = e.w;
+        p->arrival = now;
+        p->status = PENDING;
+
+        all[pkgCount] = p;
+        pkgCount++;
         pkgs.insert(p->id, p);
         disp.addPending(p);
+
         disp.logLine("NEW " + p->id + " -> node " + to_string(p->dest) + ", " +
                      to_string(p->weight) + "kg, priority " + to_string(p->priority) +
                      ", deadline " + to_string(p->deadline));
     }
+
     // Aleena: priority change (heap fix, or reorder its vehicle).
     void priorityEvent(const Event& e) {
         Package* p = findPackage(e.a);
@@ -335,28 +354,51 @@ public:
     }
 
     // ---- Rubina: hard-constraint check after every event -------------
-    bool verifyConstraints() {                      // rules H1-H5
+    bool verifyConstraints() {
         metrics.constraintChecks++;
         int errors = 0;
+
         for (int i = 0; i < vehicleCount; i++) {
             Vehicle& v = fleet[i];
-            if (v.load != v.route.totalWeight()) errors++;          // H1
-            if (v.load > v.capacity) errors++;                      // H1
-            if (v.status == DOWN && (!v.route.isEmpty() || v.load != 0)) errors++;  // H2
-            int prev = v.nextNode;                                  // H4
+
+            // H1: vehicle load must match route weight and stay within capacity
+            if (v.load != v.route.totalWeight() || v.load > v.capacity) {
+                errors++;
+            }
+
+            // H2: a DOWN vehicle must have an empty route and zero load
+            if (v.status == DOWN && (!v.route.isEmpty() || v.load != 0)) {
+                errors++;
+            }
+
+            // H4: no upcoming path segment may use a blocked road
+            int prev = v.nextNode;
             for (int j = 0; j < v.path.size(); j++) {
-                if (graph.isBlocked(prev, v.path.at(j))) errors++;
-                prev = v.path.at(j);
+                int nextHop = v.path.at(j);
+                if (graph.isBlocked(prev, nextHop)) {
+                    errors++;
+                }
+                prev = nextHop;
             }
         }
-        // H3: no package appears in two routes.
-        for (int i = 0; i < vehicleCount; i++)
-            for (Stop* s = fleet[i].route.first(); s; s = s->next) {
+
+        // H3: no package may appear on more than one vehicle route
+        for (int i = 0; i < vehicleCount; i++) {
+            Stop* s = fleet[i].route.first();
+            while (s != NULL) {
                 int seen = 0;
-                for (int j = 0; j < vehicleCount; j++)
-                    if (fleet[j].route.contains(s->pkg->id)) seen++;
-                if (seen > 1) errors++;
+                for (int j = 0; j < vehicleCount; j++) {
+                    if (fleet[j].route.contains(s->pkg->id)) {
+                        seen++;
+                    }
+                }
+                if (seen > 1) {
+                    errors++;
+                }
+                s = s->next;
             }
+        }
+
         if (errors > 0) {
             metrics.constraintFailures += errors;
             disp.logLine("CONSTRAINT FAIL: " + to_string(errors) + " problem(s)");
