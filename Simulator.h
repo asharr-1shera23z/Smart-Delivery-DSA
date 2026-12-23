@@ -135,58 +135,83 @@ public:
                      ", deadline " + to_string(p->deadline));
     }
 
-    //Aleena: priority change (heap fix, or reorder its vehicle).
+    //Aleena: priority change
     void priorityEvent(const Event& e) {
         Package* p = findPackage(e.a);
-        if (!p || p->status == DELIVERED || p->status == CANCELLED ||
-            e.x < NORMAL || e.x > URGENT) {
+        //check package and priority 
+        if(p == NULL || p->status == DELIVERED || 
+        p->status == CANCELLED || e.x < NORMAL || e.x > URGENT) {
             disp.logLine("PRIORITY " + e.a + " ignored (unknown, finished or bad value)");
-            return;
         }
+        //update priority and vehicle route.
         p->priority = e.x;
         int vi = disp.onPriorityChange(p);
-        if (vi >= 0 && disp.smart && fleet[vi].status == EN_ROUTE) {
-            reorderEnRoute(fleet[vi]); rebuildPath(fleet[vi]);
+
+        if(vi >= 0 && disp.smart && fleet[vi].status == EN_ROUTE) {
+            reorderEnRoute(fleet[vi]);
+            rebuildPath(fleet[vi]);
         }
         disp.logLine("PRIORITY " + p->id + " is now " + to_string(e.x));
-    }
-    //Aleena: cancel from pending, depot route or en-route route.
+    }   
+    // Aleena: cancel a package.
     void cancelEvent(const Event& e) {
         Package* p = findPackage(e.a);
-        if (!p || p->status == DELIVERED || p->status == CANCELLED) {
+        // Check if package can be cancelled.
+        if (p == NULL || p->status == DELIVERED || p->status == CANCELLED) {
             disp.logLine("CANCEL " + e.a + " ignored (unknown or already finished)");
             return;
         }
-        if (p->status == PENDING || p->status == UNREACHABLE) disp.removePending(p);
+        // Remove package from pending list.
+        if (p->status == PENDING || p->status == UNREACHABLE)
+            disp.removePending(p);
         int vi = findVehicle(p->vehicleId);
+        //Remove package from vehicle if it is assigned.
         if (vi >= 0 && fleet[vi].route.contains(p->id)) {
             disp.removeFromVehicle(fleet[vi], p);
-            if (fleet[vi].status == AT_DEPOT) disp.orderStops(fleet[vi], DEPOT, now);
-            else rebuildPath(fleet[vi]);
+            if (fleet[vi].status == AT_DEPOT)
+                disp.orderStops(fleet[vi], DEPOT, now);
+            else
+                rebuildPath(fleet[vi]);
         }
-        p->status = CANCELLED; p->reason = "cancelled by customer";
+        p->status = CANCELLED;
+        p->reason = "cancelled by customer";
         disp.logLine("CANCEL " + p->id);
     }
-    //Aleena: vehicle breakdown and return to service.
+
+    //Aleena: handle vehicle breakdown and recovery.
     void vehicleEvent(const Event& e) {
         int vi = findVehicle(e.a);
-        if (vi < 0) { 
-            disp.logLine(e.type + " " + e.a + " ignored (unknown vehicle)"); return; 
+        //Check if vehicle exists.
+        if (vi == -1) {
+            disp.logLine(e.type + " " + e.a + " ignored (unknown vehicle)");
+            return;
         }
         Vehicle& v = fleet[vi];
+        //Bring vehicle back to service.
         if (e.type == "VUP") {
-            v.status = AT_DEPOT; v.currentNode = DEPOT;
+            v.status = AT_DEPOT;
+            v.currentNode = DEPOT;
             disp.logLine(v.id + " is back in service at the depot");
             return;
         }
-        if (v.status == DOWN) { 
-            disp.logLine("VDOWN " + e.a + " ignored"); 
-            return; 
+        //Ignore if vehicle is already down.
+        if (v.status == DOWN) {
+            disp.logLine("VDOWN " + e.a + " ignored");
+            return;
         }
-        while (!v.route.isEmpty())
-            disp.unloadToPending(v, v.route.first()->pkg, "vehicle " + v.id + " broke down");
-        v.path.clear(); v.nextNode = -1; v.load = 0; v.firstLoadTime = -1;
-        v.returningHome = false; v.currentNode = DEPOT; v.status = DOWN;
+        //Send all packages back to pending list.
+        while (!v.route.isEmpty()) {
+            Package* p = v.route.first()->pkg;
+            disp.unloadToPending(v, p, "vehicle " + v.id + " broke down");
+        }
+        //Reset vehicle information after breakdown.
+        v.path.clear();
+        v.nextNode = -1;
+        v.load = 0;
+        v.firstLoadTime = -1;
+        v.returningHome = false;
+        v.currentNode = DEPOT;
+        v.status = DOWN;
         disp.logLine(v.id + " is DOWN; its packages are pending again");
     }
 
@@ -263,101 +288,137 @@ public:
                 disp.logLine(fleet[i].id + " revised route " + disp.routeText(fleet[i]));
         metrics.stopTimer();
     }
-
-    // ---- Aleena: dispatch and movement -------------------------------
+// Aleena: dispatch vehicles and manage movement.
     void decideDispatch(int lightest) {
         for (int i = 0; i < vehicleCount; i++) {
             Vehicle& v = fleet[i];
-            if (v.status != AT_DEPOT || v.route.isEmpty()) continue;
-            disp.computePlan(v, DEPOT, now);        // plan if it left now
-            string reason = disp.departureReason(v, lightest);
-            if (!reason.empty()) departVehicle(v, reason);
+            if (v.status == AT_DEPOT && !v.route.isEmpty()) {
+                disp.computePlan(v, DEPOT, now);
+                string reason = disp.departureReason(v, lightest);
+                    if (reason != "")
+                    departVehicle(v, reason);
+            }
         }
     }
     void departVehicle(Vehicle& v, const string& reason) {
         v.status = EN_ROUTE;
-        metrics.trips++; metrics.utilSum += (double)v.load / v.capacity;
-        for (Stop* s = v.route.first(); s; s = s->next) s->pkg->status = IN_TRANSIT;
-        disp.logLine(v.id + " departs (" + reason + ", " + to_string(v.load) + "/" +
-                     to_string(v.capacity) + "kg) | route " + disp.routeText(v));
+        metrics.trips++;
+        metrics.utilSum += (double)v.load / v.capacity;
+        for (Stop* s = v.route.first(); s != NULL; s = s->next)
+            s->pkg->status = IN_TRANSIT;
+            disp.logLine(v.id + " departs (" + reason + ", " + to_string(v.load) + "/" +
+                 to_string(v.capacity) + "kg) | route " + disp.routeText(v));
         startLeg(v, v.route.first()->pkg->dest);
     }
     void startSegment(Vehicle& v, int next) {
         v.nextNode = next;
         v.legCost = graph.roadCost(v.currentNode, next);
-        if (v.legCost == INF) v.legCost = 0;
+        if (v.legCost == INF)
+            v.legCost = 0;
         v.arriveAt = now + v.legCost;
     }
     bool startLeg(Vehicle& v, int target) {
-        int path[MAX_NODES]; int count = 0;
-        bool ok = router.buildPath(v.currentNode, target, path, count);
+        int path[MAX_NODES];
+        int count = 0;
         v.path.clear();
-        if (ok && count > 0) {
-            for (int i = 1; i < count; i++) v.path.enqueue(path[i]);
+        if (!router.buildPath(v.currentNode, target, path, count)) {
+            v.nextNode = -1;
+            return false;
+        }
+        for (int i = 1; i < count; i++)
+            v.path.enqueue(path[i]);
+        if (count > 0)
             startSegment(v, path[0]);
-        } else v.nextNode = -1;
-        return ok;
+        else
+            v.nextNode = -1;
+        return true;
     }
     void moveVehicles() {
-        for (int i = 0; i < vehicleCount; i++)
+        for (int i = 0; i < vehicleCount; i++) {
             if (fleet[i].status == EN_ROUTE || fleet[i].status == RETURNING)
                 tickVehicle(fleet[i]);
+        }
     }
     void deliverFirst(Vehicle& v) {
         Package* p = v.route.removeFirst();
-        v.load -= p->weight;
-        p->status = DELIVERED; p->deliveredAt = now;
+        v.load = v.load - p->weight;
+        p->status = DELIVERED;
+        p->deliveredAt = now;
         metrics.recordDelivery(p);
         v.serviceUntil = now + SERVICE_TIME;
-        disp.logLine(p->id + " delivered by " + v.id +
-                     (now <= p->deadline ? " on time"
-                                         : " LATE (deadline " + to_string(p->deadline) + ")"));
-    }
+
+    disp.logLine(p->id + " delivered by " + v.id +
+                 (now <= p->deadline ? " on time"
+                                     : " LATE (deadline " + to_string(p->deadline) + ")"));
+}
     void unloadAllToPending(Vehicle& v, const string& reason) {
-        while (!v.route.isEmpty())
-            disp.unloadToPending(v, v.route.first()->pkg, reason);
-    }
-    // One vehicle, one minute. Steps: finish road -> unload -> next leg.
-    void tickVehicle(Vehicle& v) {
-        for (int guard = 0; guard < 200; guard++) {
-            if (v.nextNode != -1) {                 // driving on a road
-                if (now < v.arriveAt) return;
-                metrics.travel += v.legCost;
-                v.currentNode = v.nextNode; v.nextNode = -1;
-                if (!v.path.isEmpty()) {
-                    startSegment(v, v.path.dequeue());
-                    if (v.legCost > 0) return;
-                }
-                continue;                           // arrived: handle below
-            }
-            if (now < v.serviceUntil) return;       // unloading
-            if (v.returningHome || v.route.isEmpty()) {   // head back to depot
-                if (v.currentNode == DEPOT) {
-                    if (v.returningHome)
-                        unloadAllToPending(v, "destination unreachable, returned to depot");
-                    v.returningHome = false; v.status = AT_DEPOT; v.firstLoadTime = -1;
-                    disp.logLine(v.id + " back at depot");
-                    return;
-                }
-                if (!v.returningHome) v.status = RETURNING;
-                if (startLeg(v, DEPOT)) { if (v.legCost > 0) return; else continue; }
-                v.serviceUntil = now + 1; return;   // wait for a road to reopen
-            }
-            Package* first = v.route.first()->pkg;
-            if (v.currentNode == first->dest) { deliverFirst(v); return; }
-            v.status = EN_ROUTE;
-            if (startLeg(v, first->dest)) { if (v.legCost > 0) return; else continue; }
-            disp.logLine(v.id + " cannot reach node " + to_string(first->dest) +
-                         " for " + first->id);
-            if (v.currentNode == DEPOT) {
-                unloadAllToPending(v, "no open road to destination");
-                v.status = AT_DEPOT;
-                return;
-            }
-            v.returningHome = true;                 // loop heads home
+        while (!v.route.isEmpty()) {
+            Package* p = v.route.first()->pkg;
+            disp.unloadToPending(v, p, reason);
         }
     }
 
+    //Aleena: move vehicle and deliver packages.
+    void tickVehicle(Vehicle& v) {
+        for (int i = 0; i < 200; i++) {
+        // Move to the next road node.
+        if (v.nextNode != -1) {
+            if (now < v.arriveAt)
+                return;
+            metrics.travel += v.legCost;
+            v.currentNode = v.nextNode;
+            v.nextNode = -1;
+            if (!v.path.isEmpty()) {
+                int next = v.path.dequeue();
+                startSegment(v, next);
+                if (v.legCost > 0)
+                    return;
+            }
+            continue;
+        }
+        if (now < v.serviceUntil)
+            return;
+        // Return to depot after delivery.
+        if (v.route.isEmpty() || v.returningHome) {
+            if (v.currentNode == DEPOT) {
+                if (v.returningHome)
+                    unloadAllToPending(v, "destination unreachable, returned to depot");
+                v.returningHome = false;
+                v.status = AT_DEPOT;
+                v.firstLoadTime = -1;
+                disp.logLine(v.id + " back at depot");
+                return;
+            }
+            v.status = RETURNING;
+            if (startLeg(v, DEPOT)) {
+                if (v.legCost > 0)
+                    return;
+                continue;
+            }
+            v.serviceUntil = now + 1;
+            return;
+        }
+        Package* p = v.route.first()->pkg;
+        if (v.currentNode == p->dest) {
+            deliverFirst(v);
+            return;
+        }
+        v.status = EN_ROUTE;
+        if (startLeg(v, p->dest)) {
+            if (v.legCost > 0)
+                return;
+            continue;
+        }
+        disp.logLine(v.id + " cannot reach node " + to_string(p->dest) +
+                     " for " + p->id);
+        if (v.currentNode == DEPOT) {
+            unloadAllToPending(v, "no open road to destination");
+            v.status = AT_DEPOT;
+            return;
+        }
+        v.returningHome = true;
+    }
+}
     // ---- Rubina: hard-constraint check after every event -------------
     bool verifyConstraints() {
         metrics.constraintChecks++;
