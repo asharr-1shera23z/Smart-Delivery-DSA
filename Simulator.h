@@ -135,7 +135,7 @@ public:
                      ", deadline " + to_string(p->deadline));
     }
 
-    // Aleena: priority change (heap fix, or reorder its vehicle).
+    //Aleena: priority change (heap fix, or reorder its vehicle).
     void priorityEvent(const Event& e) {
         Package* p = findPackage(e.a);
         if (!p || p->status == DELIVERED || p->status == CANCELLED ||
@@ -150,7 +150,7 @@ public:
         }
         disp.logLine("PRIORITY " + p->id + " is now " + to_string(e.x));
     }
-    // Aleena: cancel from pending, depot route or en-route route.
+    //Aleena: cancel from pending, depot route or en-route route.
     void cancelEvent(const Event& e) {
         Package* p = findPackage(e.a);
         if (!p || p->status == DELIVERED || p->status == CANCELLED) {
@@ -167,17 +167,22 @@ public:
         p->status = CANCELLED; p->reason = "cancelled by customer";
         disp.logLine("CANCEL " + p->id);
     }
-    // Aleena: vehicle breakdown and return to service.
+    //Aleena: vehicle breakdown and return to service.
     void vehicleEvent(const Event& e) {
         int vi = findVehicle(e.a);
-        if (vi < 0) { disp.logLine(e.type + " " + e.a + " ignored (unknown vehicle)"); return; }
+        if (vi < 0) { 
+            disp.logLine(e.type + " " + e.a + " ignored (unknown vehicle)"); return; 
+        }
         Vehicle& v = fleet[vi];
         if (e.type == "VUP") {
             v.status = AT_DEPOT; v.currentNode = DEPOT;
             disp.logLine(v.id + " is back in service at the depot");
             return;
         }
-        if (v.status == DOWN) { disp.logLine("VDOWN " + e.a + " ignored"); return; }
+        if (v.status == DOWN) { 
+            disp.logLine("VDOWN " + e.a + " ignored"); 
+            return; 
+        }
         while (!v.route.isEmpty())
             disp.unloadToPending(v, v.route.first()->pkg, "vehicle " + v.id + " broke down");
         v.path.clear(); v.nextNode = -1; v.load = 0; v.firstLoadTime = -1;

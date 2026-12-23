@@ -10,9 +10,13 @@ struct Vehicle {
     int nextNode = -1, arriveAt = 0, legCost = 0;  // road being driven now
     int serviceUntil = 0, firstLoadTime = -1;
     bool returningHome = false;          // undeliverable cargo going back
-    int freeSpace() const { return capacity - load; }
+    int freeSpace() const { 
+        return capacity - load; 
+    }
     // Hard rules H1 + H2: load only at the depot, never over capacity.
-    bool canLoad(int weight) const { return status == AT_DEPOT && load + weight <= capacity; }
+    bool canLoad(int weight) const { 
+        return status == AT_DEPOT && load + weight <= capacity; 
+    }
     bool hasUrgent() const {
         for (Stop* s = route.first(); s; s = s->next)
             if (s->pkg->priority == URGENT) return true;
