@@ -1,60 +1,199 @@
-// Graph.h - Ashar (Module A): road network as an adjacency list.
-// Each undirected road is stored twice: u -> v and v -> u.
+
 #pragma once
 #include "Types.h"
+
 class Graph {
     int n = 0;
-    Edge* adj[MAX_NODES];                // adj[u] = roads starting at u
+    Edge* adj[MAX_NODES];
+
 public:
-    Graph() { for (int i = 0; i < MAX_NODES; i++) adj[i] = NULL; }
+    Graph() {
+        for (int i = 0; i < MAX_NODES; i++) {
+            adj[i] = NULL;
+        }
+    }
+
     void init(int nodes) {
         n = nodes;
-        for (int i = 0; i < MAX_NODES; i++) adj[i] = NULL;
+        for (int i = 0; i < MAX_NODES; i++) {
+            adj[i] = NULL;
     }
-    int size() const { return n; }
-    bool validNode(int u) const { return u >= 0 && u < n; }
-    Edge* neighbours(int u) const { return validNode(u) ? adj[u] : NULL; }
-    Edge* findEdge(int u, int v) const {
-        for (Edge* e = neighbours(u); e; e = e->next)
-            if (e->to == v) return e;
+    }
+    int size() const {
+        return n;
+    }
+
+    bool validNode(int node) const {
+        return node >= 0 && node < n;
+    }
+
+    Edge* neighbours(int node) const {
+        if (validNode(node)) {
+            return adj[node];
+        }
         return NULL;
     }
-    bool addEdge(int u, int v, int cost) {
-        if (!validNode(u) || !validNode(v) || u == v || cost < 0 || findEdge(u, v))
+
+    Edge* findEdge(int from, int to) const {
+        Edge* temp = neighbours(from);
+
+        while (temp != NULL) {
+            if (temp->to == to) {
+                return temp;
+            }
+            temp = temp->next;
+        }
+        return NULL;
+    }
+
+    // Add an undirected road
+    bool addEdge(int from, int to, int cost) {
+
+        if (!validNode(from) || !validNode(to)) {
             return false;
-        Edge* a = new Edge(v, cost); a->next = adj[u]; adj[u] = a;
-        Edge* b = new Edge(u, cost); b->next = adj[v]; adj[v] = b;
+        }
+        if (from == to || cost < 0) {
+            return false;
+        }
+        if (findEdge(from, to) != NULL) {
+            return false;
+        }
+
+        // Road from first node to second node
+        Edge* road1 = new Edge(to, cost);
+        road1->next = adj[from];
+        adj[from] = road1;
+
+        Edge* road2 = new Edge(from, cost);
+        road2->next = adj[to];
+        adj[to] = road2;
+
         return true;
     }
-    // Change both directions of a road together (block/open or new cost).
-    bool updateRoad(int u, int v, int cost, bool blocked, bool changeCost) {
-        Edge* a = findEdge(u, v); Edge* b = findEdge(v, u);
-        if (!a || !b || (changeCost && cost < 0)) return false;
-        if (changeCost) { a->cost = cost; b->cost = cost; }
-        else { a->blocked = blocked; b->blocked = blocked; }
+
+    bool updateRoad(int from, int to, int cost,
+                    bool blocked, bool changeCost) {
+
+        Edge* road1 = findEdge(from, to);
+        Edge* road2 = findEdge(to, from);
+
+        if (road1 == NULL || road2 == NULL) {
+            return false;
+        }
+
+        if (changeCost && cost < 0) {
+            return false;
+        }
+
+        if (changeCost) {
+            road1->cost = cost;
+            road2->cost = cost;
+        }
+        else {
+            road1->blocked = blocked;
+            road2->blocked = blocked;
+        }
+
         return true;
     }
-    bool setBlocked(int u, int v, bool blocked) { return updateRoad(u, v, 0, blocked, false); }
-    bool setCost(int u, int v, int cost) { return updateRoad(u, v, cost, false, true); }
-    int roadCost(int u, int v) const { Edge* e = findEdge(u, v); return e ? e->cost : INF; }
-    bool isBlocked(int u, int v) const { Edge* e = findEdge(u, v); return e ? e->blocked : true; }
+
+    // Block or open a road
+    bool setBlocked(int from, int to, bool blocked) {
+
+        return updateRoad(from, to, 0, blocked, false);
+    }
+
+    // Change the travel cost of a road
+    bool setCost(int from, int to, int cost) {
+
+        return updateRoad(from, to, cost, false, true);
+    }
+
+    // Return the cost of a road
+    int roadCost(int from, int to) const {
+
+        Edge* road = findEdge(from, to);
+
+        if (road != NULL) {
+            return road->cost;
+        }
+
+        return INF;
+    }
+
+    // Check if a road is blocked
+    bool isBlocked(int from, int to) const {
+
+        Edge* road = findEdge(from, to);
+
+        if (road != NULL) {
+            return road->blocked;
+        }
+
+        return true;
+    }
+
+    // Count total roads in the graph
     int edgeCount() const {
+
         int count = 0;
-        for (int i = 0; i < n; i++)
-            for (Edge* e = adj[i]; e; e = e->next) count++;
+
+        for (int i = 0; i < n; i++) {
+
+            Edge* temp = adj[i];
+
+            while (temp != NULL) {
+                count++;
+                temp = temp->next;
+            }
+        }
+
         return count / 2;
     }
-    // Breadth First Search from the depot over open roads.
+
+    // Check connectivity using BFS
     bool isConnected() const {
-        if (n == 0) return false;
-        bool seen[MAX_NODES] = {}; int queue[MAX_NODES];
-        int front = 0, back = 0;
-        queue[back++] = DEPOT; seen[DEPOT] = true;
-        while (front < back) {
-            int u = queue[front++];
-            for (Edge* e = adj[u]; e; e = e->next)
-                if (!e->blocked && !seen[e->to]) { seen[e->to] = true; queue[back++] = e->to; }
+
+        if (n == 0) {
+            return false;
         }
-        return back == n;
+
+        bool visited[MAX_NODES] = {};
+        int queue[MAX_NODES];
+
+        int front = 0;
+        int rear = 0;
+
+        // Start BFS from the depot
+        queue[rear] = DEPOT;
+        rear++;
+
+        visited[DEPOT] = true;
+
+        while (front < rear) {
+
+            int current = queue[front];
+            front++;
+
+            Edge* temp = adj[current];
+
+            while (temp != NULL) {
+
+                int nextNode = temp->to;
+
+                if (!temp->blocked && !visited[nextNode]) {
+
+                    visited[nextNode] = true;
+
+                    queue[rear] = nextNode;
+                    rear++;
+                }
+
+                temp = temp->next;
+            }
+        }
+
+        // All nodes must be reachable
+        return rear == n;
     }
 };

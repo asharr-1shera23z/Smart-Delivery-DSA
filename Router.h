@@ -1,88 +1,259 @@
-// Router.h - Ashar (Module A): Dijkstra shortest paths.
-// dist[src][v] = minutes, parent[src][v] = previous node on that path.
-// A small stack reverses the parent chain into a driving path.
+
+// Router.h - Ashar (Module A)
+// Shortest paths using Dijkstra's algorithm
+
 #pragma once
 #include "Graph.h"
-// Simple stack of ints (lecture 8).
+
+// Array-based stack used to reverse the path
 class IntStack {
-    int a[MAX_NODES]; int top = 0;
+    int arr[MAX_NODES];
+    int top = 0;
+
 public:
-    bool isEmpty() const { return top == 0; }
-    void push(int x) { if (top < MAX_NODES) a[top++] = x; }
-    int pop() { return top ? a[--top] : -1; }
-};
-// Min-heap of (node, distance) for Dijkstra, 1-based indexing:
-// children of i are 2i and 2i+1, parent is i/2.
-class MinHeap {
-    int node[5000]; int dist[5000]; int count = 0;
-    void swapItems(int i, int j) {
-        int t = node[i]; node[i] = node[j]; node[j] = t;
-        t = dist[i]; dist[i] = dist[j]; dist[j] = t;
+
+    bool isEmpty() const {
+        return top == 0;
     }
-public:
-    void push(int v, int d) {
-        if (count >= 4999) return;
-        node[++count] = v; dist[count] = d;
-        int i = count;                             // heapify up
-        while (i > 1 && dist[i] < dist[i / 2]) { swapItems(i, i / 2); i = i / 2; }
-    }
-    bool popMin(int& v, int& d) {
-        if (count == 0) return false;
-        v = node[1]; d = dist[1];
-        node[1] = node[count]; dist[1] = dist[count]; count--;
-        int i = 1;                                 // heapify down
-        while (true) {
-            int left = 2 * i, right = left + 1, smallest = i;
-            if (left <= count && dist[left] < dist[smallest]) smallest = left;
-            if (right <= count && dist[right] < dist[smallest]) smallest = right;
-            if (smallest == i) break;
-            swapItems(i, smallest); i = smallest;
+
+    void push(int value) {
+        if (top < MAX_NODES) {
+            arr[top] = value;
+            top++;
         }
+    }
+
+    int pop() {
+        if (isEmpty()) {
+            return -1;
+        }
+
+        top--;
+        return arr[top];
+    }
+};
+
+
+// Min-heap storing nodes and their distances
+// Index 1 is the root of the heap
+
+class MinHeap {
+    int nodes[5000];
+    int distances[5000];
+    int count = 0;
+
+    // Swap both node and distance together
+    void swapItems(int i, int j) {
+        int temp = nodes[i];
+        nodes[i] = nodes[j];
+        nodes[j] = temp;
+
+        temp = distances[i];
+        distances[i] = distances[j];
+        distances[j] = temp;
+    }
+
+public:
+
+    // Insert a node and move it up if needed
+    void push(int node, int distance) {
+
+        if (count >= 4999) {
+            return;
+        }
+
+        count++;
+        nodes[count] = node;
+        distances[count] = distance;
+
+        int i = count;
+
+        // Heapify up
+        while (i > 1 && distances[i] < distances[i / 2]) {
+            swapItems(i, i / 2);
+            i = i / 2;
+        }
+    }
+
+    // Remove the node with the smallest distance
+    bool popMin(int& node, int& distance) {
+
+        if (count == 0) {
+            return false;
+        }
+
+        node = nodes[1];
+        distance = distances[1];
+
+        // Move the last item to the root
+        nodes[1] = nodes[count];
+        distances[1] = distances[count];
+        count--;
+
+        // Heapify down
+        int i = 1;
+
+        while (true) {
+            int left = 2 * i;
+            int right = left + 1;
+            int smallest = i;
+
+            if (left <= count && distances[left] < distances[smallest]) {
+                smallest = left;
+            }
+
+            if (right <= count && distances[right] < distances[smallest]) {
+                smallest = right;
+            }
+
+            if (smallest == i) {
+                break;
+            }
+
+            swapItems(i, smallest);
+            i = smallest;
+        }
+
         return true;
     }
 };
+
+
 class Router {
-    Graph* g = NULL; int n = 0;
+    Graph* g = NULL;
+    int n = 0;
+
+    // Shortest distance and previous node for each source
     int dist[MAX_NODES][MAX_NODES];
     int parent[MAX_NODES][MAX_NODES];
+
 public:
-    void init(Graph* graph) { g = graph; n = graph->size(); refreshAll(); }
-    void dijkstra(int src) {
-        for (int i = 0; i < n; i++) { dist[src][i] = INF; parent[src][i] = -1; }
-        dist[src][src] = 0;
-        MinHeap heap; heap.push(src, 0);
-        int u, du;
-        while (heap.popMin(u, du)) {
-            if (du != dist[src][u]) continue;      // old, worse entry: skip
-            for (Edge* e = g->neighbours(u); e; e = e->next) {
-                if (e->blocked) continue;          // never use a blocked road
-                int nd = du + e->cost;             // relaxation step
-                if (nd < dist[src][e->to]) {
-                    dist[src][e->to] = nd; parent[src][e->to] = u;
-                    heap.push(e->to, nd);
+
+    // Connect the router with the road network
+    void init(Graph* graph) {
+        g = graph;
+        n = graph->size();
+
+        refreshAll();
+    }
+
+    // Find shortest distances from one source
+    void dijkstra(int source) {
+
+        for (int i = 0; i < n; i++) {
+            dist[source][i] = INF;
+            parent[source][i] = -1;
+        }
+
+        dist[source][source] = 0;
+
+        MinHeap heap;
+        heap.push(source, 0);
+
+        int current;
+        int currentDist;
+
+        while (heap.popMin(current, currentDist)) {
+
+            // Skip old heap entries with outdated distances
+            if (currentDist != dist[source][current]) {
+                continue;
+            }
+
+            Edge* road = g->neighbours(current);
+
+            while (road != NULL) {
+
+                // Only consider open roads
+                if (!road->blocked) {
+
+                    int nextNode = road->to;
+                    int newDist = currentDist + road->cost;
+
+                    // Update if a shorter path is found
+                    if (newDist < dist[source][nextNode]) {
+
+                        dist[source][nextNode] = newDist;
+                        parent[source][nextNode] = current;
+
+                        heap.push(nextNode, newDist);
+                    }
                 }
+
+                road = road->next;
             }
         }
     }
-    void refreshAll() { for (int s = 0; s < n; s++) dijkstra(s); }
-    int d(int u, int v) const {
-        return u < 0 || v < 0 || u >= n || v >= n ? INF : dist[u][v];
+
+    // Recalculate shortest paths from every location
+    void refreshAll() {
+
+        for (int i = 0; i < n; i++) {
+            dijkstra(i);
+        }
     }
-    // Nodes to drive through (from excluded, to included).
+
+    // Return the shortest distance between two nodes
+    int d(int from, int to) const {
+
+        if (from < 0 || to < 0 || from >= n || to >= n) {
+            return INF;
+        }
+
+        return dist[from][to];
+    }
+
+    // Build the driving path, excluding the starting node
     bool buildPath(int from, int to, int path[], int& count) const {
+
         count = 0;
-        if (d(from, to) == INF) return false;
+
+        if (d(from, to) == INF) {
+            return false;
+        }
+
         IntStack stack;
-        for (int x = to; x != from && x != -1; x = parent[from][x]) stack.push(x);
-        while (!stack.isEmpty()) path[count++] = stack.pop();
+        int current = to;
+
+        // Follow parents from destination to source
+        while (current != from && current != -1) {
+
+            stack.push(current);
+            current = parent[from][current];
+        }
+
+        // Reverse the order using the stack
+        while (!stack.isEmpty()) {
+
+            path[count] = stack.pop();
+            count++;
+        }
+
         return true;
     }
+
+    // Check whether a path uses a particular road
     bool pathUsesEdge(int from, int to, int u, int v) const {
-        if (d(from, to) == INF) return false;
-        for (int x = to; x != from && x != -1; x = parent[from][x]) {
-            int p = parent[from][x];
-            if ((p == u && x == v) || (p == v && x == u)) return true;
+
+        if (d(from, to) == INF) {
+            return false;
         }
+
+        int current = to;
+
+        while (current != from && current != -1) {
+
+            int previous = parent[from][current];
+
+            // Check both directions of the road
+            if ((previous == u && current == v) ||
+                (previous == v && current == u)) {
+                return true;
+            }
+
+            current = previous;
+        }
+
         return false;
     }
 };
